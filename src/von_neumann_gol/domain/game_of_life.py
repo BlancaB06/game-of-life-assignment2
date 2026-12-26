@@ -79,3 +79,5 @@ class GameOfLifeGrid:
 
     def snapshot(self) -> list[list[int]]:
         return [list(row) for row in self._grid]
+
+    
