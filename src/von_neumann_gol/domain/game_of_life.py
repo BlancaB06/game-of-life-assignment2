@@ -41,3 +41,25 @@ class GameOfLifeGrid:
             raise ValidationError("pattern must be a list of (x, y) coordinates.")
         for dx, dy in pattern:
             self.set_cell(origin_x + dx, origin_y + dy, 1)
+    def _live_neighbors(self, x: int, y: int) -> int:
+        count = 0
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                nx = (x + dx) % self.width
+                ny = (y + dy) % self.height
+                count += self._grid[ny][nx]
+        return count
+
+    def step(self) -> None:
+        next_grid = [[0] * self.width for _ in range(self.height)]
+        for y in range(self.height):
+            for x in range(self.width):
+                neighbors = self._live_neighbors(x, y)
+                cell = self._grid[y][x]
+                if cell == 1 and neighbors in (2, 3):
+                    next_grid[y][x] = 1
+                elif cell == 0 and neighbors == 3:
+                    next_grid[y][x] = 1
+        self._grid = next_grid
