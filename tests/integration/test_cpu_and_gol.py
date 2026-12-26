@@ -35,6 +35,8 @@ def test_end_to_end_arithmetic_and_mov_with_gol_sync():
     assert sim.memory.read(60) == 20
     assert sim.cycles == len(reports)
     assert sum(sum(row) for row in sim.grid.snapshot()) > 0
+
+
 def test_assembler_and_control_unit_errors():
     with pytest.raises(ValidationError):
         assemble_program("not-a-list")  # type: ignore[arg-type]
@@ -49,3 +51,5 @@ def test_assembler_and_control_unit_errors():
     sim.memory.write(0, 0xFF)
     with pytest.raises(ValidationError):
         sim.step()
+
+
