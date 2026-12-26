@@ -1,0 +1,25 @@
+from __future__ import annotations
+
+from von_neumann_gol.domain.validators import ValidationError, validate_byte
+
+
+class GameOfLifeGrid:
+    """2D Conway's Game of Life grid (B3/S23) with deterministic CPU state projection."""
+
+    def __init__(self, width: int = 32, height: int = 16) -> None:
+        self.width = self._validate_dimension(width, "width")
+        self.height = self._validate_dimension(height, "height")
+        self._grid: list[list[int]] = [[0] * self.width for _ in range(self.height)]
+
+    @staticmethod
+    def _validate_dimension(value: int, name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not (8 <= value <= 128):
+            raise ValidationError(f"{name} must be an integer in [8, 128], got {value!r}.")
+        return value
+
+    def _validate_coords(self, x: int, y: int) -> tuple[int, int]:
+        if isinstance(x, bool) or isinstance(y, bool) or not isinstance(x, int) or not isinstance(y, int):
+            raise ValidationError("Coordinates must be integers.")
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            raise ValidationError(f"Coordinates ({x}, {y}) out of bounds for {self.width}x{self.height}.")
+        return x, y
