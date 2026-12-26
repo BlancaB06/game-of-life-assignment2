@@ -63,3 +63,19 @@ class GameOfLifeGrid:
                 elif cell == 0 and neighbors == 3:
                     next_grid[y][x] = 1
         self._grid = next_grid
+    def project_bytes(self, values: list[int], row_start: int = 0) -> None:
+        """Maps up to `width // 8` bytes onto a row of the grid (1 bit = 1 cell)."""
+        if not isinstance(values, list):
+            raise ValidationError("values must be a list of bytes.")
+        if isinstance(row_start, bool) or not isinstance(row_start, int) or not (0 <= row_start < self.height):
+            raise ValidationError(f"row_start out of bounds: {row_start!r}.")
+
+        max_bytes = self.width // 8
+        for idx, raw in enumerate(values[:max_bytes]):
+            byte_val = validate_byte(raw, f"values[{idx}]")
+            base_x = idx * 8
+            for bit in range(8):
+                self._grid[row_start][base_x + bit] = (byte_val >> (7 - bit)) & 1
+
+    def snapshot(self) -> list[list[int]]:
+        return [list(row) for row in self._grid]
