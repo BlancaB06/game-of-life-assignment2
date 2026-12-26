@@ -45,3 +45,51 @@ class ControlUnit:
         mnemonic = _OPCODE_TO_NAME.get(opcode)
         if mnemonic is None:
             raise ValidationError(f"Invalid opcode 0x{opcode:02X} at PC={pc_before}.")
+        if mnemonic == "NOP":
+            return StepReport("NOP", pc_before, self._registers.pc.value, halted=False)
+
+        if mnemonic == "HLT":
+            self.halted = True
+            return StepReport("HLT", pc_before, self._registers.pc.value, halted=True)
+
+        if mnemonic == "LOAD_IMM":
+            reg_idx = self._fetch_byte()
+            imm = self._fetch_byte()
+            self._registers.get_gp(reg_idx).write(imm)
+            return StepReport("LOAD_IMM", pc_before, self._registers.pc.value, halted=False)
+
+        if mnemonic == "MOV_RM":
+            reg_idx = self._fetch_byte()
+            addr = self._fetch_byte()
+            self._eu.mov_ram_to_reg(addr, reg_idx)
+            return StepReport("MOV_RM", pc_before, self._registers.pc.value, halted=False)
+
+        if mnemonic == "MOV_MR":
+            addr = self._fetch_byte()
+            reg_idx = self._fetch_byte()
+            self._eu.mov_reg_to_ram(reg_idx, addr)
+            return StepReport("MOV_MR", pc_before, self._registers.pc.value, halted=False)
+
+        if mnemonic == "MOV_RR":
+            dst = self._fetch_byte()
+            src = self._fetch_byte()
+            self._eu.mov_reg_to_reg(src, dst)
+            return StepReport("MOV_RR", pc_before, self._registers.pc.value, halted=False)
+
+        dst = self._fetch_byte()
+        reg_a = self._fetch_byte()
+        reg_b = self._fetch_byte()
+        op_map = {
+            "ADD": AluOp.ADD,
+            "SUB": AluOp.SUB,
+            "MUL": AluOp.MUL,
+            "DIV": AluOp.DIV,
+        }
+        res = self._eu.execute_alu_into_reg(op_map[mnemonic], reg_a, reg_b, dst)
+        return StepReport(
+            mnemonic,
+            pc_before,
+            self._registers.pc.value,
+            halted=False,
+            div_by_zero=res.div_by_zero,
+        )
