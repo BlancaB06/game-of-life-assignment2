@@ -23,3 +23,21 @@ class GameOfLifeGrid:
         if not (0 <= x < self.width and 0 <= y < self.height):
             raise ValidationError(f"Coordinates ({x}, {y}) out of bounds for {self.width}x{self.height}.")
         return x, y
+    def set_cell(self, x: int, y: int, alive: int) -> None:
+        cx, cy = self._validate_coords(x, y)
+        if isinstance(alive, bool) or alive not in (0, 1):
+            raise ValidationError(f"alive must be 0 or 1, got {alive!r}.")
+        self._grid[cy][cx] = alive
+
+    def get_cell(self, x: int, y: int) -> int:
+        cx, cy = self._validate_coords(x, y)
+        return self._grid[cy][cx]
+
+    def clear(self) -> None:
+        self._grid = [[0] * self.width for _ in range(self.height)]
+
+    def place_pattern(self, pattern: list[tuple[int, int]], origin_x: int = 0, origin_y: int = 0) -> None:
+        if not isinstance(pattern, list):
+            raise ValidationError("pattern must be a list of (x, y) coordinates.")
+        for dx, dy in pattern:
+            self.set_cell(origin_x + dx, origin_y + dy, 1)
