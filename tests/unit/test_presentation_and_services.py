@@ -236,3 +236,53 @@ def test_gui_load_cancel_and_main(monkeypatch):
     monkeypatch.setattr(tk, "Tk", _make_root)
     assert gui_module.main() == 0
     assert created[0].mainloop_called is True
+
+def test_gui_tick_inactive_and_auto_stop_on_halt(monkeypatch):
+    _patch_tk(monkeypatch, selected_file="")
+    root = _DummyRoot()
+    app = gui_module.SimulationApp(root, cell_size=8)
+
+    # Ramura _tick() când simularea nu rulează (73->exit / 78)
+    app.running = False
+    before_calls = len(root.after_calls)
+    app._tick()
+    assert len(root.after_calls) == before_calls
+
+    # Ramura _tick() care rulează până la HLT și oprește automat (83-84)
+    app.running = True
+    app.run_btn.config(text="Pause")
+    for _ in range(25):
+        if not app.running:
+            break
+        app._tick()
+
+    assert app.sim.control_unit.halted is True
+    assert app.running is False
+    assert app.run_btn.kwargs["text"] == "Run"
+
+
+def test_gui_load_file_cancelled_keeps_editor(monkeypatch):
+    _patch_tk(monkeypatch, selected_file="")
+    root = _DummyRoot()
+    app = gui_module.SimulationApp(root, cell_size=8)
+
+    original = app.editor.text
+    cycles_before = app.sim.cycles
+    app.load_file()
+
+    assert app.editor.text == original
+    assert app.sim.cycles == cycles_before
+
+
+def test_cli_main_with_max_steps_arg(monkeypatch, capsys):
+    from von_neumann_gol.presentation import cli as cli_module
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cli.py", "--max-steps", "1"],
+    )
+    rc = cli_module.main()
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert "Cycle=" in captured.out
