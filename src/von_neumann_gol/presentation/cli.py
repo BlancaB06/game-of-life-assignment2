@@ -68,3 +68,32 @@ def load_program_lines(program_file: Path | None) -> list[str]:
         return list(DEFAULT_PROGRAM)
     content = program_file.read_text(encoding="utf-8")
     return content.splitlines()
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    lines = load_program_lines(args.program_file)
+    sim = SimulationService(
+        ram_size=args.ram_size,
+        grid_width=args.grid_width,
+        grid_height=args.grid_height,
+    )
+    sim.load_assembly(lines)
+
+    for _ in range(args.max_steps):
+        report = sim.step()
+        if args.show_each_step:
+            print(render_frame(sim))
+            print("-" * args.grid_width)
+        if report.halted:
+            break
+
+    if not args.show_each_step:
+        print(render_frame(sim))
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
