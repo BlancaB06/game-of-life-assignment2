@@ -66,3 +66,41 @@ def test_control_unit_repeated_halt_and_div_by_zero():
     extra = sim.control_unit.step()
     assert extra.halted is True
     assert sim.registers.pc.value == pc_after_halt
+
+
+import pytest
+
+from von_neumann_gol.domain.validators import ValidationError
+
+
+def test_gol_validation_errors():
+    with pytest.raises(ValidationError):
+        GameOfLifeGrid(width=4, height=8)
+    with pytest.raises(ValidationError):
+        GameOfLifeGrid(width=8, height=200)
+    with pytest.raises(ValidationError):
+        GameOfLifeGrid(width=True, height=8)  # type: ignore[arg-type]
+
+    grid = GameOfLifeGrid(width=8, height=8)
+    with pytest.raises(ValidationError):
+        grid.set_cell(8, 0, 1)
+    with pytest.raises(ValidationError):
+        grid.set_cell(0, 0, 2)
+    with pytest.raises(ValidationError):
+        grid.set_cell(True, 0, 1)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        grid.place_pattern("not-a-list")  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        grid.project_bytes("not-a-list")  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        grid.project_bytes([1], row_start=99)
+    with pytest.raises(ValidationError):
+        grid.project_bytes([300], row_start=0)
+
+
+def test_simulation_service_run_until_halt_cap():
+    sim = SimulationService(ram_size=64, grid_width=32, grid_height=8)
+    sim.load_assembly(["NOP", "NOP", "NOP", "HLT"])
+    reports = sim.run_until_halt(max_steps=2)
+    assert len(reports) == 2
+    assert all(not r.halted for r in reports)

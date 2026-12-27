@@ -52,4 +52,21 @@ def test_assembler_and_control_unit_errors():
     with pytest.raises(ValidationError):
         sim.step()
 
+def test_assembler_comments_blank_lines_and_registers():
+    program = [
+        "",
+        "   # full-line comment",
+        "LOAD_IMM R0, 0x0A   # hex literal",
+        "LOAD_IMM R1, 0b0010",
+        "ADD R2, R0, R1",
+        "HLT",
+    ]
+    bytecode = assemble_program(program)
+    assert bytecode[0] == 0x02
+    assert bytecode[2] == 10
+    assert bytecode[4] == 2
+
+    with pytest.raises(ValidationError):
+        assemble_program(["LOAD_IMM R999, 1"])
+
 
