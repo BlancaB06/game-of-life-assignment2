@@ -104,3 +104,135 @@ def test_simulation_service_run_until_halt_cap():
     reports = sim.run_until_halt(max_steps=2)
     assert len(reports) == 2
     assert all(not r.halted for r in reports)
+
+import tkinter as tk
+from von_neumann_gol.presentation import gui as gui_module
+
+
+class _DummyVar:
+    def __init__(self, value: str = "") -> None:
+        self.value = value
+
+    def set(self, value: str) -> None:
+        self.value = value
+
+
+class _DummyWidget:
+    def __init__(self, *args, **kwargs) -> None:
+        self.kwargs = kwargs
+        self.text = ""
+
+    def pack(self, *args, **kwargs) -> None:
+        return None
+
+    def config(self, **kwargs) -> None:
+        self.kwargs.update(kwargs)
+
+    def delete(self, *args) -> None:
+        self.text = ""
+
+    def insert(self, _idx, text: str) -> None:
+        self.text += text
+
+    def get(self, *args) -> str:
+        return self.text
+
+
+class _DummyCanvas(_DummyWidget):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.rects: list[tuple] = []
+
+    def create_rectangle(self, *coords, **kwargs) -> None:
+        self.rects.append((coords, kwargs))
+
+
+class _DummyRoot:
+    def __init__(self) -> None:
+        self.title_text = ""
+        self.after_calls: list[tuple[int, object]] = []
+        self.cancelled: list[str] = []
+        self.mainloop_called = False
+
+    def title(self, text: str) -> None:
+        self.title_text = text
+
+    def after(self, ms: int, cb) -> str:
+        token = f"after-{len(self.after_calls)}"
+        self.after_calls.append((ms, cb))
+        return token
+
+    def after_cancel(self, token: str) -> None:
+        self.cancelled.append(token)
+
+    def mainloop(self) -> None:
+        self.mainloop_called = True
+
+
+def _patch_tk(monkeypatch, selected_file: str = ""):
+    errors: list[tuple[str, str]] = []
+    monkeypatch.setattr(tk, "StringVar", lambda value="": _DummyVar(value))
+    monkeypatch.setattr(tk, "Label", _DummyWidget)
+    monkeypatch.setattr(tk, "Frame", _DummyWidget)
+    monkeypatch.setattr(tk, "Button", _DummyWidget)
+    monkeypatch.setattr(tk, "Text", _DummyWidget)
+    monkeypatch.setattr(tk, "Canvas", _DummyCanvas)
+    monkeypatch.setattr(gui_module.filedialog, "askopenfilename", lambda **kwargs: selected_file)
+    monkeypatch.setattr(
+        gui_module.messagebox,
+        "showerror",
+        lambda title, msg: errors.append((title, msg)),
+    )
+    return errors
+
+
+def test_gui_controls_reset_and_load_file(monkeypatch, tmp_path: Path):
+    asm_path = tmp_path / "prog.asm"
+    asm_path.write_text("LOAD_IMM R0, 5\nHLT\n", encoding="utf-8")
+    errors = _patch_tk(monkeypatch, selected_file=str(asm_path))
+
+    root = _DummyRoot()
+    app = gui_module.SimulationApp(root, cell_size=8)
+    assert len(app.canvas.rects) > 0
+
+    app.step_once()
+    assert app.sim.cycles == 1
+
+    app.toggle_run()
+    assert app.running is True
+    assert app.sim.cycles == 2
+    app._tick()
+    assert app.sim.cycles == 3
+
+    app.reset_sim()
+    assert app.sim.cycles == 0
+    assert app.running is False
+
+    app.load_file()
+    assert "LOAD_IMM R0, 5" in app.editor.text
+    assert app.sim.cycles == 0
+
+    reports = app.sim.run_until_halt(max_steps=50)
+    assert reports[-1].halted is True
+    app.running = True
+    app.step_once()
+    assert app.running is False
+
+    app.editor.delete("1.0", "end")
+    app.editor.insert("1.0", "INVALID_OP")
+    app.reset_sim()
+    assert len(errors) == 1
+
+
+def test_gui_load_cancel_and_main(monkeypatch):
+    _patch_tk(monkeypatch, selected_file="")
+    created: list[_DummyRoot] = []
+
+    def _make_root():
+        r = _DummyRoot()
+        created.append(r)
+        return r
+
+    monkeypatch.setattr(tk, "Tk", _make_root)
+    assert gui_module.main() == 0
+    assert created[0].mainloop_called is True
