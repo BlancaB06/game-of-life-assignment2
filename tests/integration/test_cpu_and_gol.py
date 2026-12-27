@@ -64,7 +64,7 @@ def test_assembler_comments_blank_lines_and_registers():
     bytecode = assemble_program(program)
     assert bytecode[0] == 0x02
     assert bytecode[2] == 10
-    assert bytecode[4] == 2
+    assert bytecode[5] == 2
 
     with pytest.raises(ValidationError):
         assemble_program(["LOAD_IMM R999, 1"])
