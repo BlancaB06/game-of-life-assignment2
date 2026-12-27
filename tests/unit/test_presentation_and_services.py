@@ -31,12 +31,12 @@ def test_gol_patterns_and_validation():
 
     grid.step()
     assert grid.get_cell(1, 2) == 1
-    assert grid.get_cell(0, 2) == 1
+    assert grid.get_cell(2, 2) == 1
     assert grid.get_cell(3, 2) == 1
+    assert grid.get_cell(2, 1) == 0
 
     grid.clear()
     assert sum(sum(row) for row in grid.snapshot()) == 0
-
 
 def test_cli_default_and_custom_file(tmp_path: Path, capsys):
     rc = main(["--max-steps", "20"])
